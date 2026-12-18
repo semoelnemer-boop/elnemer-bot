@@ -60,17 +60,20 @@ function edit(chatId, msgId, text, kb) {
 function ack(id) { return tg("answerCallbackQuery", { callback_query_id: id }); }
 
 /* ---------- القوائم ---------- */
-function mainMenu(chatId) {
-  return send(chatId, "اختار المهمة:", [
+function mainMenu(chatId, isAdmin) {
+  const kb = [
     [{ text: "🌾 جمع الموارد", callback_data: "task:collect" }],
     [{ text: "🔗 ربط الموبايل", callback_data: "pair" }],
     [{ text: "📊 حالة الموبايل", callback_data: "status" }]
-  ]);
+  ];
+  if (isAdmin) kb.push([{ text: "👥 المشتركين", callback_data: "admin" }]);
+  return send(chatId, "اختار المهمة:", kb);
 }
 
 function adminMenu(chatId) {
   const rows = [];
   Object.keys(db.users).forEach(function (id) {
+    if (id === ADMIN_ID) return;
     const u = db.users[id];
     const tag = u.status === "active" ? "✅" : u.status === "pending" ? "⏳" : "⛔";
     rows.push([{ text: tag + " " + (u.name || id), callback_data: "user:" + id }]);
@@ -114,8 +117,9 @@ async function handleMessage(m) {
   }
 
   if (id === ADMIN_ID) {
-    if (text === "/admin" || text === "/start") return adminMenu(id);
-    return send(id, "أوامرك: /admin");
+    if (!db.users[id]) { db.users[id] = { id: id, name: name, status: "active", code: null }; save(); }
+    if (text === "/admin") return adminMenu(id);
+    return mainMenu(id, true);
   }
 
   let u = db.users[id];
@@ -160,6 +164,9 @@ async function handleCallback(cq) {
       await edit(id, msgId, "تم إيقاف " + (db.users[uid] ? db.users[uid].name : uid), [[{ text: "🔙 رجوع", callback_data: "admin" }]]);
       return;
     }
+    if (data === "pair" || data === "status" || data.indexOf("task:") === 0) {
+      // الأدمن بيكمّل عادي تحت
+    } else return;
   }
 
   const u = db.users[id];
